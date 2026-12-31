@@ -9,10 +9,6 @@ function Detect-OS {
     Write-Host "Detecting remote operating system"
 
     $RawOS = & ssh "${User}@${HostName}" 'powershell.exe; cmd /c "echo Windows"; echo Linux'
-    if ($LASTEXITCODE -eq 255) {
-        Write-Host "SSH connection failed"
-        return $null
-    }
 
     if ($RawOS -match "Windows") {
         $OS = "windows"
