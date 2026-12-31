@@ -42,14 +42,35 @@ else
 fi
 
 # TODO: implement windows setup because windows likes to be different
+if [[ "$REMOTE_OS" == "windows" ]]; then
+    echo "Checking Windows account privileges"
+    IS_ADMIN=$(ssh "$SERVER_USER@$SERVER_HOST" 'powershell -NoProfile -Command "([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)"' | tr -d '\r')
 
-echo "Adding key to SSH Server"
-ssh-copy-id -i "${KEY_FILE}.pub" "$SERVER_USER@$SERVER_HOST"
+    if [[ "$IS_ADMIN" == "True" ]]; then
+        echo "Admin user detected, using ProgramData/ssh"
+        
+        scp "${KEY_FILE}.pub" "$SERVER_USER@$SERVER_HOST:C:/ProgramData/ssh/administrators_authorized_keys"
 
-if ssh -o BatchMode=yes "$SERVER_USER@$SERVER_HOST" "echo 'Passwordless SSH setup complete'"; then
-    echo ""
+        echo "Setting ACL permissions"
+
+        ssh "$SERVER_USER@$SERVER_HOST" 'icacls.exe "C:\ProgramData\ssh\administrators_authorized_keys" /inheritance:r /grant "Administrators:F" /grant "SYSTEM:F"'
+    else
+        echo "Standard user detected, using .ssh"
+
+        ssh "$SERVER_USER@$SERVER_HOST" 'powershell -NoProfile -Command "New-Item -ItemType Directory -Force -Path $env:USERPROFILE\.ssh | Out-Null"'
+
+        echo "Adding key to .ssh folder"
+        scp "${KEY_FILE}.pub" "$SERVER_USER@$SERVER_HOST:.ssh/authorized_keys"
+    fi
 else
-    echo "SSH setup failed"
+    echo "Adding key to SSH Server"
+    ssh-copy-id -i "${KEY_FILE}.pub" "$SERVER_USER@$SERVER_HOST"
+
+    if ssh -o BatchMode=yes "$SERVER_USER@$SERVER_HOST" "echo 'Passwordless SSH setup complete'"; then
+        echo ""
+    else
+        echo "SSH setup failed"
+    fi
 fi
 
 echo "Connect with ssh $SERVER_USER@$SERVER_HOST"
