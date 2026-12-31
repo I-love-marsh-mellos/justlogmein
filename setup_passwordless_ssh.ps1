@@ -8,7 +8,7 @@ function Detect-OS {
     
     Write-Host "Detecting remote operating system"
 
-    $RawOS = & ssh "${User}@${HostName}" 'powershell.exe; cmd /c "echo Windows"; echo Linux'
+    $RawOS = & ssh "${User}@${HostName}" cmd /c "echo Windows"; echo Linux
 
     if ($RawOS -match "Windows") {
         $OS = "windows"
@@ -35,7 +35,7 @@ New-Item -ItemType Directory -Force -Path $SSH_DIR | Out-Null
 if (-not (Test-Path $KEY_FILE)) {
     Write-Host "Generating SSH key"
 
-    & ssh-keygen -t ed25519 -f $KEY_FILE -N ""
+    & ssh-keygen -t ed25519 -f "$KEY_FILE" -N '""' -q
 
     if ($LASTEXITCODE -ne 0) {
         Write-Host "SSH key generation failed"
